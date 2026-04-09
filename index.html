@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NASNAMA | ناسنامە</title>
+    <style>
+        :root {
+            --accent: #ff2e63;
+            --kurdistan-yellow: #feca0a;
+            --glass: rgba(22, 33, 62, 0.95);
+            --correct: #2ecc71;
+            --wrong: #e74c3c;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0; padding: 20px;
+            display: flex; flex-direction: column; align-items: center;
+            min-height: 100vh; background-color: #000; color: white;
+        }
+
+        .bg-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-image: url('image.png'); background-size: cover;
+            background-position: center; z-index: -2;
+        }
+
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 12, 41, 0.85); z-index: -1;
+        }
+
+        .container {
+            max-width: 450px; width: 100%;
+            background: var(--glass); padding: 30px; border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            text-align: center; border: 1px solid rgba(255,255,255,0.1);
+            backdrop-filter: blur(15px); margin-bottom: 20px;
+        }
+
+        input[type="text"] {
+            width: 100%; padding: 15px; background: rgba(0, 0, 0, 0.5); 
+            border: 2px solid rgba(255,255,255,0.2); border-radius: 12px; 
+            color: white; text-align: center; outline: none; margin-bottom: 15px;
+            box-sizing: border-box; font-size: 1.1em; transition: 0.3s;
+        }
+
+        input.correct { border-color: var(--correct); background: rgba(46, 204, 113, 0.2); }
+        input.wrong { border-color: var(--wrong); background: rgba(231, 76, 60, 0.2); }
+
+        #feedback { font-weight: bold; font-size: 1.2em; margin-top: 10px; height: 25px; }
+
+        button {
+            width: 100%; background: var(--accent); color: white; border: none;
+            padding: 15px; border-radius: 12px; font-size: 1.1em; cursor: pointer; font-weight: bold;
+        }
+
+        #timer-bar { width: 100%; height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; margin: 20px 0; overflow: hidden; }
+        #progress { width: 100%; height: 100%; background: var(--kurdistan-yellow); transition: 0.1s linear; }
+
+        .top-player {
+            display: flex; justify-content: space-between; padding: 12px;
+            background: rgba(255,255,255,0.05); margin-bottom: 8px; border-radius: 8px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="bg-container"></div>
+<div class="overlay"></div>
+
+<div class="container">
+    <div id="setup-box">
+        <h1 style="color: var(--kurdistan-yellow); margin: 0 0 10px 0;">NASNAMA</h1>
+        <p>بۆ دەستپێکردن ناوت بنووسە:</p>
+        <input type="text" id="userName" placeholder="ناوەکەت لێرە بنووسە...">
+        <button onclick="startQuiz()">دەستپێکردن</button>
+        <p id="error-msg" style="color: #ff4d4d; font-weight: bold; margin-top: 15px; display: none;"></p>
+    </div>
+
+    <div id="quiz-box" style="display:none;">
+        <div style="display:flex; justify-content: space-between;">
+            <span id="score-display">خاڵ: 0</span>
+            <span id="timer-text" style="color: var(--kurdistan-yellow)">20s</span>
+        </div>
+        <div id="timer-bar"><div id="progress"></div></div>
+        <h2 id="question" style="min-height: 60px;"></h2>
+        <input type="text" id="answerInput" placeholder="وەڵامەکە بنووسە..." autocomplete="off">
+        <div id="feedback"></div>
+        <button id="sendBtn" onclick="checkAnswer()">ناردن</button>
+    </div>
+
+    <div id="result-box" style="display:none;">
+        <h2 style="color: var(--kurdistan-yellow);">کۆتایی یاری</h2>
+        <p id="final-msg" style="font-size: 1.3em;"></p>
+        <button onclick="location.reload()">دووبارە هەوڵ بدەوە</button>
+    </div>
+</div>
+
+<div class="container" style="background: rgba(0,0,0,0.6);">
+    <h3 style="color: var(--kurdistan-yellow); margin-top: 0;">🏆 ڕیزبەندی باشترینەکان</h3>
+    <div id="leaderboard-list"></div>
+</div>
+
+<script>
+    // لیستی پرسیارەکان - وەڵامەکان کراون بە لیست بۆ ئەوەی لاتینی و کوردی وەربگرێت
+    const questions = [
+        { q: "پایتەختی هەرێمی کوردستان؟", a: ["هەولێر", "hawler", "erbil", "hawler"] },
+        { q: "ئاڵای کوردستان چەند ڕەنگە؟", a: ["4", "چوار", "four", "4"] },
+        { q: "بەرزترین لوتکە چیا؟", a: ["هەڵگورد", "helgurd", "halgurd"] },
+        { q: "مانگی جەژنی نەورۆز؟", a: ["ئازار", "azar", "march"] },
+        { q: "پادشای ڕزگارکەری قودس؟", a: ["سەڵاحەدین", "salahadin", "salahuddin"] },
+        { q: "گەورەترین شاری کوردستان؟", a: ["کرماشان", "kermanshah", "kirmashan"] },
+        { q: "ئاڵای کوردستان چەند ڕەنگی تێدایە؟", a: ["4", "چوار", "four"] },
+        { q: "ناوی ئەو چیایەی کەشتی نوحی لەسەر نیشتەوە؟", a: ["جودی", "judi", "cudi"] },
+        { q: "شاری شووشە و ماسی؟", a: ["ڕانیە", "ranya", "rania"] },
+        { q: "قەڵای دمدم لە کام شارە؟", a: ["ورمێ", "urmia", "urmiye"] }
+    ];
+
+    let currentQ = 0, score = 0, playerName = "", timeLeft = 200, timerInterval;
+
+    window.onload = loadLeaderboard;
+
+    function startQuiz() {
+        playerName = document.getElementById("userName").value.trim();
+        const errorMsg = document.getElementById("error-msg");
+        if (!playerName) return alert("تکایە ناوت بنووسە!");
+
+        let scores = JSON.parse(localStorage.getItem("Nasnama_Scores") || "[]");
+        let nameExists = scores.some(s => s.name.toLowerCase() === playerName.toLowerCase());
+
+        if (nameExists) {
+            errorMsg.innerText = "ببوورە، تۆ پێشتر بەشدار بووی!";
+            errorMsg.style.display = "block";
+            return;
+        }
+
+        errorMsg.style.display = "none";
+        document.getElementById("setup-box").style.display = "none";
+        document.getElementById("quiz-box").style.display = "block";
+        showQuestion();
+    }
+
+    function showQuestion() {
+        if (currentQ < questions.length) {
+            document.getElementById("question").innerText = questions[currentQ].q;
+            const input = document.getElementById("answerInput");
+            const feedback = document.getElementById("feedback");
+            input.value = "";
+            input.className = ""; 
+            feedback.innerText = "";
+            input.disabled = false;
+            document.getElementById("sendBtn").disabled = false;
+            input.focus();
+            resetTimer();
+        } else {
+            finishQuiz();
+        }
+    }
+
+    function resetTimer() {
+        clearInterval(timerInterval);
+        timeLeft = 200; // ٢٠ چرکە
+        timerInterval = setInterval(() => {
+            timeLeft -= 1;
+            document.getElementById("progress").style.width = (timeLeft / 2) + "%";
+            document.getElementById("timer-text").innerText = Math.ceil(timeLeft/10) + "s";
+            if (timeLeft <= 0) { 
+                clearInterval(timerInterval); 
+                document.getElementById("feedback").innerText = "کاتی تەواو بوو! ⏰";
+                setTimeout(nextQuestion, 1000); 
+            }
+        }, 100);
+    }
+
+    // فەنکشن بۆ ئەوەی ئەگەر پیتێکی هەڵە بوو هەر بە ڕاست دایبنێت (لێبووردەیی)
+    function isCorrect(userInp, correctList) {
+        let input = userInp.toLowerCase().trim();
+        // لێرەدا پشکنین دەکەین ئایا وەڵامەکە یەکێکە لە لیستە ڕاستەکە
+        return correctList.some(answer => {
+            let correct = answer.toLowerCase().trim();
+            if (input === correct) return true;
+            // ئەگەر جیاوازییەکە تەنها یەک پیت بوو یان زۆر نزیک بوون
+            if (input.length > 3 && (correct.includes(input) || input.includes(correct))) return true;
+            return false;
+        });
+    }
+
+    function checkAnswer() {
+        clearInterval(timerInterval);
+        const input = document.getElementById("answerInput");
+        const feedback = document.getElementById("feedback");
+        const sendBtn = document.getElementById("sendBtn");
+        
+        input.disabled = true;
+        sendBtn.disabled = true;
+
+        if (isCorrect(input.value, questions[currentQ].a)) {
+            score += 10;
+            input.classList.add("correct");
+            feedback.innerText = "ڕاست ✅";
+            feedback.style.color = "var(--correct)";
+            document.getElementById("score-display").innerText = "خاڵ: " + score;
+        } else {
+            input.classList.add("wrong");
+            feedback.innerText = "هەڵە ❌";
+            feedback.style.color = "var(--wrong)";
+        }
+
+        setTimeout(nextQuestion, 800);
+    }
+
+    function nextQuestion() {
+        currentQ++;
+        showQuestion();
+    }
+
+    function finishQuiz() {
+        saveToLeaderboard(playerName, score);
+        document.getElementById("quiz-box").style.display = "none";
+        document.getElementById("result-box").style.display = "block";
+        document.getElementById("final-msg").innerText = `${playerName}، تۆ ${score} خاڵت کۆکردەوە!`;
+        loadLeaderboard();
+    }
+
+    function saveToLeaderboard(name, points) {
+        let allData = JSON.parse(localStorage.getItem("Nasnama_Scores") || "[]");
+        allData.push({name: name, points: points});
+        allData.sort((a, b) => b.points - a.points);
+        localStorage.setItem("Nasnama_Scores", JSON.stringify(allData.slice(0, 10)));
+    }
+
+    function loadLeaderboard() {
+        let scores = JSON.parse(localStorage.getItem("Nasnama_Scores") || "[]");
+        const list = document.getElementById("leaderboard-list");
+        list.innerHTML = scores.map((s, idx) => `
+            <div class="top-player">
+                <span>${idx + 1}. ${s.name}</span>
+                <span style="color:var(--kurdistan-yellow)">${s.points} خاڵ</span>
+            </div>
+        `).join('') || "<p style='opacity:0.5'>لیستەکە چۆڵە</p>";
+    }
+
+    document.getElementById("answerInput").addEventListener("keyup", (e) => {
+        if (e.key === "Enter") checkAnswer();
+    });
+</script>
+
+</body>
+</html>
